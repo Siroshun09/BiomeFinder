@@ -6,9 +6,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.jspecify.annotations.NullMarked;
@@ -34,14 +36,18 @@ public record MultiNoiseBiomeSourceWrapper(MultiNoiseBiomeSource biomeSource, Ra
 
     private static MultiNoiseBiomeSourceWrapper create(ResourceKey<MultiNoiseBiomeSourceParameterList> parameterListKey, ResourceKey<NoiseGeneratorSettings> noiseGeneratorSettingsKey, long seed) {
         var registry = RegistryAccessor.registry();
+        var biomeSource = MultiNoiseBiomeSource.createFromPreset(
+            registry.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).getOrThrow(parameterListKey)
+        );
+        var noiseGeneratorSettings = registry.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(noiseGeneratorSettingsKey);
+        var noiseSettings = noiseGeneratorSettings.value().noiseSettings();
         return new MultiNoiseBiomeSourceWrapper(
-            MultiNoiseBiomeSource.createFromPreset(
-                registry.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).getOrThrow(parameterListKey)
-            ),
-            RandomState.create(
+            biomeSource,
+            RandomState.createForGenerator(
                 registry.lookupOrThrow(Registries.NOISE),
                 seed,
-                registry.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(noiseGeneratorSettingsKey).value()
+                new NoiseBasedChunkGenerator(biomeSource, noiseGeneratorSettings),
+                LevelHeightAccessor.create(noiseSettings.minY(), noiseSettings.height())
             )
         );
     }
